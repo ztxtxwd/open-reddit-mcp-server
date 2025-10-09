@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { McpAgent } from "agents/mcp";
 import { Octokit } from "octokit";
 import { z } from "zod";
-import { GitHubHandler } from "./github-handler";
+import { RedditHandler } from "./reddit-handler";
 
 // Context from the auth process, encrypted & stored in the auth token
 // and provided to the DurableMCP as this.props
@@ -15,13 +15,13 @@ type Props = {
 };
 
 const ALLOWED_USERNAMES = new Set<string>([
-	// Add GitHub usernames of users who should have access to the image generation tool
+	// Add Reddit usernames of users who should have access to the image generation tool
 	// For example: 'yourusername', 'coworkerusername'
 ]);
 
 export class MyMCP extends McpAgent<Env, Record<string, never>, Props> {
 	server = new McpServer({
-		name: "Github OAuth Proxy Demo",
+		name: "Reddit OAuth Proxy Demo",
 		version: "1.0.0",
 	});
 
@@ -39,7 +39,7 @@ export class MyMCP extends McpAgent<Env, Record<string, never>, Props> {
 		// Use the upstream access token to facilitate tools
 		this.server.tool(
 			"userInfoOctokit",
-			"Get user info from GitHub, via Octokit",
+			"Get user info from Reddit, via Octokit",
 			{},
 			async () => {
 				const octokit = new Octokit({ auth: this.props!.accessToken });
@@ -97,6 +97,6 @@ export default new OAuthProvider({
 	},
 	authorizeEndpoint: "/authorize",
 	clientRegistrationEndpoint: "/register",
-	defaultHandler: GitHubHandler as any,
+	defaultHandler: RedditHandler as any,
 	tokenEndpoint: "/token",
 });

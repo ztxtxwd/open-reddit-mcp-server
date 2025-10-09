@@ -55,15 +55,24 @@ export async function fetchUpstreamAuthToken({
 	client_secret: string;
 	redirect_uri: string;
 	client_id: string;
-}): Promise<[string, null] | [null, Response]> {
+}): Promise<[string, string, null] | [null, Response]> {
 	if (!code) {
 		return [null, new Response("Missing code", { status: 400 })];
 	}
 
+	// Reddit OAuth2 requires HTTP Basic Auth with client_id as username and client_secret as password
+	const authString = btoa(`${client_id}:${client_secret}`);
+
 	const resp = await fetch(upstream_url, {
-		body: new URLSearchParams({ client_id, client_secret, code, redirect_uri }).toString(),
+		body: new URLSearchParams({
+			grant_type: "authorization_code",
+			code,
+			redirect_uri
+		}).toString(),
 		headers: {
 			"Content-Type": "application/x-www-form-urlencoded",
+			"Authorization": `Basic ${authString}`,
+			"User-Agent": "script:tUMaKjaUoHKLjdAwNQ9V6Q:v0.0.1"
 		},
 		method: "POST",
 	});
@@ -71,12 +80,14 @@ export async function fetchUpstreamAuthToken({
 		console.log(await resp.text());
 		return [null, new Response("Failed to fetch access token", { status: 500 })];
 	}
-	const body = await resp.formData();
-	const accessToken = body.get("access_token") as string;
+	// Reddit returns JSON response, not form data
+	const body = await resp.json();
+	const accessToken = body.access_token;
+	const refreshToken = body.refresh_token;
 	if (!accessToken) {
 		return [null, new Response("Missing access token", { status: 400 })];
 	}
-	return [accessToken, null];
+	return [accessToken,refreshToken, null];
 }
 
 // Context from the auth process, encrypted & stored in the auth token
