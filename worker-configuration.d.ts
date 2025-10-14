@@ -9,6 +9,9 @@ declare namespace Cloudflare {
 	interface Env {
 		OAUTH_KV: KVNamespace;
 		MCP_OBJECT: DurableObjectNamespace<import("./src/index").MyMCP>;
+        REDDIT_CLIENT_ID: string;
+        REDDIT_CLIENT_SECRET: string;
+		COOKIE_ENCRYPTION_KEY: string;
 	}
 }
 interface Env extends Cloudflare.Env {}

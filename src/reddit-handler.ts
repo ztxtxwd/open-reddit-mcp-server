@@ -88,11 +88,10 @@ app.get("/callback", async (c) => {
 		redirect_uri: new URL("/callback", c.req.url).href,
 		upstream_url: "https://www.reddit.com/api/v1/access_token",
 	});
-	console.log(accessToken)
 	if (errResponse) return errResponse;
 
 	// Fetch the user info from Reddit using direct API call
-	const userResponse = await fetch("https://www.reddit.com/api/v1/me", {
+	const userResponse = await fetch("https://oauth.reddit.com/api/v1/me", {
 		headers: {
 			"Authorization": `Bearer ${accessToken}`,
 			"User-Agent": "script:tUMaKjaUoHKLjdAwNQ9V6Q:v0.0.1"
@@ -104,8 +103,6 @@ app.get("/callback", async (c) => {
 	}
 
 	const userData = await userResponse.json();
-	console.log(userData);
-
 	// Extract user info from Reddit response
 	const login = userData.name; // Reddit username
 	const name = userData.subreddit?.display_name_prefixed || userData.name;

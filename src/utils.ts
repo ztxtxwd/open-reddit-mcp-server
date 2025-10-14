@@ -90,6 +90,95 @@ export async function fetchUpstreamAuthToken({
 	return [accessToken,refreshToken, null];
 }
 
+/**
+ * Refreshes an access token from an upstream service.
+ *
+ * @param {Object} options
+ * @param {string} options.refreshToken - The refresh token of the application.
+ * @param {string} options.upstream_url - The token endpoint URL of the upstream service.
+ * @param {string} options.client_id - The client ID of the application.
+ * @param {string} options.client_secret - The client secret of the application.
+ *
+ * @returns {Promise<[string, null] | [null, Response]>} A promise that resolves to an array containing the access token or an error response.
+ */
+export async function refreshUpstreamAuthToken({
+	refreshToken,
+	upstream_url,
+	client_id,
+	client_secret,
+}: {
+	refreshToken: string;
+	upstream_url: string;
+	client_secret: string;
+	client_id: string;
+}): Promise<[string, string, number, null] | [null, Response]> {
+	const authString = btoa(`${client_id}:${client_secret}`);
+	const resp = await fetch(upstream_url, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/x-www-form-urlencoded",
+			"Authorization": `Basic ${authString}`,
+			"User-Agent": "script:tUMaKjaUoHKLjdAwNQ9V6Q:v0.0.1",
+		},
+		body: new URLSearchParams({
+			grant_type: "refresh_token",
+			refresh_token: refreshToken,
+		}).toString(),
+	});
+
+	if (!resp.ok) {
+		try {
+			console.log(await resp.text());
+		} catch (error) {
+			console.log("Failed to read refresh error response", error);
+		}
+		return [null, new Response("Failed to refresh access token", { status: 500 })];
+	}
+
+	const contentType = resp.headers.get("content-type")?.toLowerCase() ?? "";
+	let accessToken: string | null = null;
+	let newRefreshToken = refreshToken;
+	let expiresIn = 0;
+
+	if (contentType.includes("application/json")) {
+		const data = await resp.json();
+		accessToken = data?.access_token ?? null;
+		if (data?.refresh_token) {
+			newRefreshToken = data.refresh_token;
+		}
+		const rawExpires = data?.expires_in ?? data?.expires;
+		const parsed =
+			typeof rawExpires === "number"
+				? rawExpires
+				: rawExpires !== undefined
+					? parseInt(String(rawExpires), 10)
+					: NaN;
+		if (!Number.isNaN(parsed)) {
+			expiresIn = parsed;
+		}
+	} else {
+		const body = await resp.formData();
+		const tokenFromForm = body.get("access_token");
+		accessToken = typeof tokenFromForm === "string" ? tokenFromForm : null;
+		const refreshFromForm = body.get("refresh_token");
+		if (typeof refreshFromForm === "string" && refreshFromForm.length > 0) {
+			newRefreshToken = refreshFromForm;
+		}
+		const expiresFromForm = body.get("expires_in");
+		if (typeof expiresFromForm === "string") {
+			const parsed = parseInt(expiresFromForm, 10);
+			if (!Number.isNaN(parsed)) {
+				expiresIn = parsed;
+			}
+		}
+	}
+
+	if (!accessToken) {
+		return [null, new Response("Missing access token", { status: 400 })];
+	}
+
+	return [accessToken, newRefreshToken, expiresIn, null];
+}
 // Context from the auth process, encrypted & stored in the auth token
 // and provided to the DurableMCP as this.props
 export type Props = {
